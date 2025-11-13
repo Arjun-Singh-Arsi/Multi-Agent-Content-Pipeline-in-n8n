@@ -1,0 +1,599 @@
+{
+  "name": "Assignment",
+  "nodes": [
+    {
+      "parameters": {
+        "url": "https://google.serper.dev/search?q=apple+inc&apiKey=eb69936f5a74381c5bd3ece0e2087d4a55b738b7",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "engine",
+              "value": "google_trends"
+            },
+            {
+              "name": "q",
+              "value": "AI Automation"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        208,
+        1856
+      ],
+      "id": "6839fec5-ba92-47bd-92b8-8e0faa9c93e2",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const googleTrends = $input.first().json;\nconst youtubeTrends = $input.last().json;\n\nlet topics = [];\n\n// Extract Google Trends topics\nif (googleTrends.related_queries?.top) {\n  topics = googleTrends.related_queries.top.map(item => ({\n    topic: item.query,\n    source: 'Google Trends',\n    value: item.value\n  }));\n}\n\n// Extract YouTube trending topics\nif (youtubeTrends.items) {\n  const youtubeTopics = youtubeTrends.items.map(item => ({\n    topic: item.snippet.title,\n    source: 'YouTube',\n    description: item.snippet.description\n  }));\n  topics = topics.concat(youtubeTopics);\n}\n\n// Deduplicate and select top 5\nconst uniqueTopics = [];\nconst seenTopics = new Set();\n\nfor (const item of topics) {\n  const normalized = item.topic.toLowerCase().trim();\n  if (!seenTopics.has(normalized) && uniqueTopics.length < 5) {\n    seenTopics.add(normalized);\n    uniqueTopics.push(item);\n  }\n}\n\nreturn uniqueTopics.map(t => ({ json: t }));"
+      },
+      "id": "c1d3ff3d-de95-4e21-8926-61fca042f682",
+      "name": "Merge & Deduplicate Topics2",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        1968
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {}
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -48,
+        1968
+      ],
+      "id": "158881a6-c999-4cd3-956c-0c17f79301ff",
+      "name": "Schedule Trigger3"
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/youtube/v3/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "snippet"
+            },
+            {
+              "name": "q",
+              "value": "AI Automation"
+            },
+            {
+              "name": "type",
+              "value": "video"
+            },
+            {
+              "name": "order",
+              "value": "viewCount"
+            },
+            {
+              "name": "maxResults",
+              "value": "10"
+            },
+            {
+              "name": "key",
+              "value": "AIzaSyC-BsCFmT0D6OlYVizsGyYtuPu0dWQ1QCs"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1fc677b6-d99b-4f60-ab4b-2048bc93f918",
+      "name": "Fetch YouTube Trends3",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        192,
+        2096
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "assign1",
+              "name": "topic",
+              "type": "string",
+              "value": "={{ $json.message.content.blog_prompt.title }}"
+            },
+            {
+              "id": "assign2",
+              "name": "blog_prompt",
+              "type": "string",
+              "value": "={{$json.message.content.blog_prompt}}"
+            },
+            {
+              "id": "assign3",
+              "name": "video_prompt",
+              "type": "string",
+              "value": "={{$json.message.content.video_prompt}}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "342ff2a5-a99a-4eb8-858c-aa0c52097305",
+      "name": "Prepare Data2",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.3,
+      "position": [
+        1184,
+        1968
+      ]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4.1-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4.1-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "You are an expert content writer specializing in AI Automation. Write detailed, informative, and engaging blog posts with proper structure, headers, and SEO optimization.",
+              "role": "system"
+            },
+            {
+              "content": "=Topic: {{$json.topic}}\n\nPrompt: {{$json.blog_prompt}}\n\nWrite a complete, publication-ready blog post (1500-2000 words) with:\n- Catchy headline\n- Introduction\n- Main sections with H2/H3 headers\n- Practical examples\n- Conclusion\n- Call to action"
+            }
+          ]
+        },
+        "options": {
+          "maxTokens": 3000,
+          "temperature": 0.7
+        }
+      },
+      "id": "b0bbbb53-e894-43e5-90e4-dbcb3f297385",
+      "name": "Create Blog Content1",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.3,
+      "position": [
+        1408,
+        1856
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "vU5Q9OUjJB7m6icp",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const blogResponse = $input.first().json;\nconst videoResponse = $input.last().json;\nconst originalData = $('Prepare Data2').first().json;\n\nreturn [{\n  json: {\n    topic: originalData.topic,\n    blog_prompt: originalData.blog_prompt,\n    video_prompt: originalData.video_prompt,\n    blog_content: blogResponse.message?.content || blogResponse.choices?.[0]?.message?.content || 'Error generating blog',\n    video_url: videoResponse.candidates?.[0]?.content?.parts?.[0]?.videoUrl || 'Video generation pending',\n    timestamp: new Date().toISOString(),\n    status: 'Pending Review'\n  }\n}];"
+      },
+      "id": "91b480c1-e6b7-43f8-9e2e-77736f8c9cf0",
+      "name": "Combine Content Results2",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1824,
+        1984
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "15TvMC8JCcw3lD6oLXqhTp6Dr3gmhF5y6MSxlSI-0wCM",
+          "mode": "list",
+          "cachedResultName": "AI Content Pipeline Review",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/15TvMC8JCcw3lD6oLXqhTp6Dr3gmhF5y6MSxlSI-0wCM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/15TvMC8JCcw3lD6oLXqhTp6Dr3gmhF5y6MSxlSI-0wCM/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "topic",
+              "displayName": "topic",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "blog_prompt",
+              "displayName": "blog_prompt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "video_prompt",
+              "displayName": "video_prompt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "blog_content",
+              "displayName": "blog_content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "video_url",
+              "displayName": "video_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "f2621e3f-1d8d-4178-9ae0-884826cff6c3",
+      "name": "Submit to Google Sheets2",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [
+        2272,
+        1968
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "fyeGry2aET3eSRGZ",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "user",
+        "user": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "text": "=🚀 *New AI Automation Content Generated*\n\n*Topic:* {{$json.topic}}\n*Timestamp:* {{$json.timestamp}}\n*Status:* {{$json.status}}\n\n📊 View in Google Sheet: https://docs.google.com/spreadsheets/d/YOUR_SPREADSHEET_ID\n\n✍️ Blog post and 🎥 video are ready for review!",
+        "otherOptions": {}
+      },
+      "id": "1c32a01b-c930-47da-8cba-0ba2429bdce0",
+      "name": "Send Slack Notification2",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.1,
+      "position": [
+        2528,
+        2080
+      ],
+      "webhookId": "db104c9f-57a5-49cc-87e0-e6ec25cae5f4",
+      "credentials": {
+        "slackApi": {
+          "id": "6FOTDoGQGz5r5Kgb",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "condition1",
+              "leftValue": "={{$json.blog_content}}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "31e28e7e-c74c-401e-99fa-a48e79ba3dc3",
+      "name": "Check for Errors2",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2048,
+        1984
+      ]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4o-Mini"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "You are a content strategy expert specializing in AI Automation. Your job is to create well-structured content prompts for both blog and video creation. Always respond in valid JSON only.",
+              "role": "system"
+            },
+            {
+              "content": "=Topic: {{$json.topic}}\n\nCreate two creative prompts related to this topic:\n\n1. **Blog Prompt** → Write a detailed, SEO-optimized blog post idea (with focus keywords and tone suggestions).\n2. **Video Prompt** → Write an engaging video script idea (with hook, structure, and call-to-action).\n\nReturn output strictly as valid JSON in this format:\n{\n  \"blog_prompt\": \"<blog prompt text>\",\n  \"video_prompt\": \"<video prompt text>\"\n}"
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "options": {
+          "maxTokens": 1000,
+          "temperature": 0.8
+        }
+      },
+      "id": "14fabe8d-3e29-4172-b58d-8763700badc3",
+      "name": "Generate Content Prompts (Improved)",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.3,
+      "position": [
+        768,
+        1968
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "vU5Q9OUjJB7m6icp",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "arjunsingh65582@gmail.com",
+        "subject": "Blog-Update",
+        "emailType": "text",
+        "message": "={{ $json.topic }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2528,
+        1840
+      ],
+      "id": "83ce5ff2-26f2-4c58-960a-0dddff593b7a",
+      "name": "Send a message",
+      "webhookId": "5bbef911-afe3-4a7c-9b67-2019fc17efca",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "4oSR4TUdeBtBUM3k",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/veo-3:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"contents\": [\n    {\n      \"role\": \"user\",\n      \"parts\": [\n        {\n          \"text\": \"{{ $json.video_prompt }}\"\n        }\n      ]\n    }\n  ]\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1472,
+        2112
+      ],
+      "id": "c74f0a71-f327-4b14-b793-6b9617e043f8",
+      "name": "HTTP Request",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "JQXOWBP9WAODrWAI",
+          "name": "Header Auth account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Merge & Deduplicate Topics2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge & Deduplicate Topics2": {
+      "main": [
+        [
+          {
+            "node": "Generate Content Prompts (Improved)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger3": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fetch YouTube Trends3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch YouTube Trends3": {
+      "main": [
+        [
+          {
+            "node": "Merge & Deduplicate Topics2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Data2": {
+      "main": [
+        [
+          {
+            "node": "Create Blog Content1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Blog Content1": {
+      "main": [
+        [
+          {
+            "node": "Combine Content Results2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine Content Results2": {
+      "main": [
+        [
+          {
+            "node": "Check for Errors2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Submit to Google Sheets2": {
+      "main": [
+        [
+          {
+            "node": "Send Slack Notification2",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check for Errors2": {
+      "main": [
+        [
+          {
+            "node": "Submit to Google Sheets2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Content Prompts (Improved)": {
+      "main": [
+        [
+          {
+            "node": "Prepare Data2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "593d0dfc-59bd-415d-b315-9a4861fd1d69",
+  "meta": {
+    "templateId": "self-building-ai-agent",
+    "templateCredsSetupCompleted": true,
+    "instanceId": "46e36982b1ef9c33f030f696daa624ad6c53de1cc50fbe8d6768f68bd1b5a37c"
+  },
+  "id": "78mbkJahwCGiz5cu",
+  "tags": []
+}
